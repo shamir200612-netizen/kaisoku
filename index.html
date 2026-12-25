@@ -61,7 +61,7 @@ th{background:#eef8ff;white-space:nowrap}
 .progress{height:12px;background:#eef8ff;border-radius:999px;overflow:hidden;margin:12px 0 6px}
 .progress>div{height:100%;width:0;background:linear-gradient(90deg,#ffd93d,#19a7e8);border-radius:999px;transition:width .1s linear}
 .count{font-size:30px;font-weight:950}
-nav{position:fixed;left:50%;transform:translateX(-50%);bottom:10px;width:min(520px,calc(100% - 20px));background:rgba(255,255,255,.97);border:1px solid #dceef8;border-radius:22px;box-shadow:0 10px 30px rgba(0,70,110,.18);display:grid;grid-template-columns:repeat(4,1fr);padding:7px;z-index:20}
+nav{position:fixed;left:50%;transform:translateX(-50%);bottom:10px;width:min(520px,calc(100% - 20px));background:rgba(255,255,255,.97);border:1px solid #dceef8;border-radius:22px;box-shadow:0 10px 30px rgba(0,70,110,.18);display:grid;grid-template-columns:repeat(5,1fr);padding:7px;z-index:20}
 nav button{background:transparent;padding:10px 1px;border-radius:15px;font-size:12px;white-space:nowrap;color:#17324a}
 nav button.on{background:#ffd93d}
 img.preview{max-width:100%;height:auto;border-radius:14px;margin-top:10px;display:none}
@@ -137,6 +137,21 @@ img.preview{max-width:100%;height:auto;border-radius:14px;margin-top:10px;displa
  <a class="btn yellow" href="https://shamir200612-netizen.github.io/j/" target="_blank" rel="noopener">荷急運輸を開く（発送はこちら）</a></div></div>
 </section>
 
+
+<section id="page-admin" class="page">
+ <div class="card"><h2>快速发货管理</h2><p class="guide">管理コードを入力すると、輸送一覧の確認とステータスの手動変更ができます。</p>
+ <div id="adminGate">
+ <label>管理コード</label><input id="adminCode" type="password" autocomplete="off" placeholder="管理コードを入力">
+ <button class="primary" style="width:100%;margin-top:12px" onclick="adminLogin()">管理画面を開く</button>
+ </div>
+ <div id="adminMain" style="display:none">
+ <label>検索（コード・品名）</label><input id="adminSearch" placeholder="WQPUER / 品名" oninput="renderAdmin()">
+ <div class="row" style="margin-top:10px"><button class="blue" onclick="loadAdmin()">一覧を更新</button><button onclick="adminLogout()">閉じる</button></div>
+ <div id="adminList" style="margin-top:12px"></div>
+ </div>
+ <div id="adminMsg" class="msg"></div></div>
+</section>
+
 </div>
 
 <nav>
@@ -144,6 +159,7 @@ img.preview{max-width:100%;height:auto;border-radius:14px;margin-top:10px;displa
 <button data-nav="track" onclick="showPage('track')">追跡</button>
 <button data-nav="account" onclick="showPage('account')">アカウント</button>
 <button data-nav="guide" onclick="showPage('guide')">案内</button>
+<button data-nav="admin" onclick="showPage('admin')">管理</button>
 </nav>
 
 <script>
@@ -256,6 +272,54 @@ function renderHistory(){
 function useHistory(code){$('trackCode').value=code;showPage('track');searchTrack();}
 function clearHistory(){localStorage.removeItem('kaisokuHistory');renderHistory();}
 $('trackCode').addEventListener('keydown',e=>{if(e.key==='Enter')searchTrack();});
+
+/* ===== 管理 ===== */
+const ADMIN_HASH='29b72132c16974cc52c0c7d3f643261a74a62e9e2bdfb52b5129f6f14c5e3e25';
+const ADMIN_STAGES=[['輸送エクスペディ','輸送受託'],['輸送エクスペディ','輸送先確定'],['輸送エクスペディ','輸送中'],['輸送エクスペディ','輸送完了'],['輸送エクスペディ','配送業者に引渡し'],['快速发货','集荷'],['快速发货','送货中（配達）'],['快速发货','完了（完成）']];
+let adminListData=[],adminCodeSaved='';
+async function adminLogin(){
+ const code=$('adminCode').value;
+ if(!code)return msg('adminMsg','管理コードを入力してください。','err');
+ if(await hash(code)!==ADMIN_HASH)return msg('adminMsg','管理コードが違います。','err');
+ adminCodeSaved=code;sessionStorage.setItem('kaisokuAdmin',code);
+ $('adminGate').style.display='none';$('adminMain').style.display='block';
+ msg('adminMsg','管理画面を開きました。');loadAdmin();}
+function adminLogout(){adminCodeSaved='';sessionStorage.removeItem('kaisokuAdmin');
+ $('adminGate').style.display='block';$('adminMain').style.display='none';$('adminCode').value='';}
+async function loadAdmin(){
+ msg('adminMsg','輸送一覧を取得しています…','info');
+ try{const r=await gasGet({action:'transportList',adminCode:adminCodeSaved});
+  if(r&&r.ok){adminListData=r.list||[];renderAdmin();
+   msg('adminMsg','サーバー（スプレッドシート）の一覧です。'+adminListData.length+'件'+(typeof r.quotaRemaining==='number'&&r.quotaRemaining>=0?'／メール残り送信可能数：'+r.quotaRemaining+'通':''));return;}
+  throw new Error((r&&r.message)||'取得失敗');
+ }catch(e){adminListData=[];renderAdmin();
+  msg('adminMsg','サーバーから輸送一覧を取得できませんでした。理由：'+e.message,'err');}}
+function renderAdmin(){
+ const q=($('adminSearch').value||'').trim().toUpperCase();
+ const rows=adminListData.filter(p=>!q||String(p.code).toUpperCase().includes(q)||String(p.item||'').toUpperCase().includes(q)||String(p.email||'').toUpperCase().includes(q));
+ $('adminList').innerHTML=rows.length?rows.map(p=>{
+  const idx=Math.min(Math.max(+p.statusIndex||0,0),7);
+  const cur=ADMIN_STAGES[idx];
+  const opts=ADMIN_STAGES.map((s,i)=>'<option value="'+i+'"'+(i===idx?' selected':'')+'>'+s[0]+'・'+s[1]+'</option>').join('')
+   +'<option value="auto">自動進行に戻す</option>';
+  return '<div class="card inner"><div class="code" style="font-size:18px">'+esc(p.code)+'</div>'
+  +'<p class="small">'+esc(p.item||'')+(p.size?'（'+esc(p.size)+'サイズ）':'')+(p.fee?'／¥'+Number(p.fee).toLocaleString():'')
+  +'<br>受託：'+fmt(p.createdAt)+'／いま：<b>'+cur[0]+'・'+cur[1]+'</b>'+(p.manual?'（手動設定）':'（自動）')+'</p>'
+  +'<label>ステータスを手動変更</label><select id="adm-'+esc(p.code)+'">'+opts+'</select>'
+  +'<button class="blue" style="width:100%;margin-top:8px" onclick="adminUpdate(this,\''+esc(p.code)+'\')">このステータスに変更</button></div>';}).join('')
+ :'<p class="small">該当する輸送はありません。</p>';}
+async function adminUpdate(btn,code){
+ if(btn.disabled)return;btn.disabled=true;btn.textContent='変更中…';
+ const v=document.getElementById('adm-'+code).value;
+ try{const r=await gasGet({action:'transportUpdate',adminCode:adminCodeSaved,code:code,statusIndex:v});
+  if(r&&r.ok){msg('adminMsg',code+' のステータスを変更しました。');loadAdmin();return;}
+  throw new Error((r&&r.message)||'更新失敗');
+ }catch(e){msg('adminMsg','ステータス変更に失敗しました。理由：'+e.message,'err');
+  btn.disabled=false;btn.textContent='このステータスに変更';}}
+if(sessionStorage.getItem('kaisokuAdmin')){adminCodeSaved=sessionStorage.getItem('kaisokuAdmin');
+ $('adminGate').style.display='none';$('adminMain').style.display='block';}
+$('adminCode').addEventListener('keydown',e=>{if(e.key==='Enter')adminLogin();});
+
 renderAccount();renderSavedFile();renderHistory();
 (function(){
  const qCode=normalizeCode(new URLSearchParams(location.search).get('code')||'');
