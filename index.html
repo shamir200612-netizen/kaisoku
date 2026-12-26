@@ -131,7 +131,7 @@ img.preview{max-width:100%;height:auto;border-radius:14px;margin-top:10px;displa
  <tr><td><b>3. 完了（完成）</b></td><td>配達が完了しました</td></tr>
  </table></div></div>
  <div class="card"><h2>コードについて</h2>
- <p class="guide">・KSFD＋数字9桁だけ追跡できます<br>・小文字でも大丈夫（自動で大文字にします）<br>・URLの末尾に ?code=KSFD000000000 と付けると自動で追跡します<br>・NK／DR／CN／WQPUER／WQYIOXRY は追跡ポータルでまとめて追跡できます</p>
+ <p class="guide">・KSFD＋数字9桁だけ追跡できます<br>・小文字でも大丈夫（自動で大文字にします）<br>・URLの末尾に ?code=KSFD000000000 と付けると自動で追跡します<br>・NK／DR／CN／WQPUER／KJKC／WQYIOXRY はオールトラックでまとめて追跡できます</p>
  <div class="row" style="margin-top:12px">
  <a class="btn" href="../tracking-portal/" target="_blank" rel="noopener">追跡ポータルを開く</a>
  <a class="btn yellow" href="https://shamir200612-netizen.github.io/j/" target="_blank" rel="noopener">荷急運輸を開く（発送はこちら）</a></div></div>
@@ -241,7 +241,7 @@ async function searchTrack(){
  if(!isKsfd(code)){
   $('trackResult').innerHTML='';
   if(code.indexOf('KSFD')===0)return msg('trackMsg','形式は KSFD＋数字9桁 です。桁数を確認してください。','err');
-  return msg('trackMsg','ここではKSFDコードだけ追跡できます。NK／DR／CN／WQPUER／WQYIOXRY は追跡ポータルで追跡してください。','err');}
+  return msg('trackMsg','ここではKSFDコードだけ追跡できます。NK／DR／CN／WQPUER／KJKC／WQYIOXRY はオールトラックで追跡してください。','err');}
  $('trackMsg').className='msg';
  const btn=$('trackBtn');btn.disabled=true;btn.textContent='追跡中…';
  $('trackResult').innerHTML='<div class="card inner"><div class="spinner-wrap"><div class="spinner"></div><p class="small">快速发货の状況を確認しています…</p></div></div>';
@@ -301,10 +301,10 @@ function renderAdmin(){
   const idx=Math.min(Math.max(+p.statusIndex||0,0),7);
   const cur=ADMIN_STAGES[idx];
   const opts=ADMIN_STAGES.map((s,i)=>'<option value="'+i+'"'+(i===idx?' selected':'')+'>'+s[0]+'・'+s[1]+'</option>').join('')
-   +'<option value="auto">自動進行に戻す</option>';
+   +'<option value="auto">手動設定を解除（引渡しまで自動・集荷以降は手動）</option>';
   return '<div class="card inner"><div class="code" style="font-size:18px">'+esc(p.code)+'</div>'
   +'<p class="small">'+esc(p.item||'')+(p.size?'（'+esc(p.size)+'サイズ）':'')+(p.fee?'／¥'+Number(p.fee).toLocaleString():'')
-  +'<br>受託：'+fmt(p.createdAt)+'／いま：<b>'+cur[0]+'・'+cur[1]+'</b>'+(p.manual?'（手動設定）':'（自動）')+'</p>'
+  +'<br>受託：'+fmt(p.createdAt)+'／いま：<b>'+cur[0]+'・'+cur[1]+'</b>'+(p.manual?'（手動設定）':'（引渡しまで自動・集荷以降は手動）')+'</p>'
   +'<label>ステータスを手動変更</label><select id="adm-'+esc(p.code)+'">'+opts+'</select>'
   +'<button class="blue" style="width:100%;margin-top:8px" onclick="adminUpdate(this,\''+esc(p.code)+'\')">このステータスに変更</button></div>';}).join('')
  :'<p class="small">該当する輸送はありません。</p>';}
