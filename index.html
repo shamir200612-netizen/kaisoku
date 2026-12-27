@@ -220,21 +220,55 @@ function ksfdStageFromStatusIndex(idx){
  if(idx<5)return -1;
  return Math.min(idx-5,2);}
 /*PURE-END*/
+
+function mailBoxHtml(code,kind,label){
+ return '<div style="margin-top:10px;text-align:left"><label>'+esc(label)+'をメールで受け取る</label>'
+ +'<input type="email" id="mail-'+esc(code)+'" placeholder="you@example.com">'
+ +'<button class="blue" style="width:100%;margin-top:8px" onclick="mailCode(\''+code+'\',\''+kind+'\')">メールで送信</button>'
+ +'<div id="mailmsg-'+esc(code)+'" class="msg"></div></div>';}
+async function mailCode(code,kind){
+ const inp=document.getElementById('mail-'+code),email=inp?inp.value.trim():'';
+ if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email))return msg('mailmsg-'+code,'メールアドレスを入力してください。','err');
+ msg('mailmsg-'+code,'メールを送信しています…','info');
+ try{const r=await gasGet({action:'sendTrackCode',email:email,code:code,kind:kind||''});
+  if(r&&r.ok)return msg('mailmsg-'+code,'追跡コード '+code+' をメールで送信しました。');
+  throw new Error((r&&r.message)||'送信できませんでした');
+ }catch(e){msg('mailmsg-'+code,'メール送信に失敗しました。理由：'+e.message,'err');}}
+
+/* ===== 最新コード表示（一般向け簡素化） ===== */
+function trackSiteUrl(code){
+ const site=/^WQPUER/.test(code)?"hakospeed":/^KJKC/.test(code)?"kejiaofu":/^KSFD/.test(code)?"kaisoku":/^WQYIOXRY/.test(code)?"chusoku":"j";
+ return "https://shamir200612-netizen.github.io/"+site+"/?code="+encodeURIComponent(code);}
+function latestBoxHtml(code,kind,company,statusText,detailHtml,attrs){
+ return '<div '+(attrs||"")+' style="background:#eef8ff;border:2px solid #19a7e8;border-radius:16px;padding:16px;margin-top:12px;text-align:center">'
+ +'<div class="small">いまの状況</div>'
+ +'<div style="font-size:19px;font-weight:800;color:#0f2350;line-height:1.5">'+esc(statusText)+'</div>'
+ +'<div class="small" style="margin-top:10px">最新の追跡コード（'+esc(company)+'）・タップでコピー</div>'
+ +'<button type="button" data-copy-code="'+esc(code)+'" style="display:block;width:100%;margin-top:6px;padding:12px 8px;border:0;border-radius:12px;background:#fff;color:#0f2350;font-size:22px;font-weight:800;letter-spacing:.02em;word-break:break-all;cursor:pointer">'+esc(code)+'</button>'
+ +'<p class="small" id="copy-msg-'+esc(code)+'" style="margin:4px 0 0"></p>'
+ +'<a href="'+trackSiteUrl(code)+'" target="_blank" rel="noopener" style="display:block;margin-top:10px;padding:13px;border-radius:12px;background:#ffd93d;color:#0f2350;font-weight:800;text-decoration:none">このコードで追跡する</a>'
+ +(detailHtml?'<details style="margin-top:10px;text-align:left"><summary class="small" style="cursor:pointer">くわしく見る</summary><div class="small">'+detailHtml+'</div></details>':"")
+ +mailBoxHtml(code,kind,"最新の追跡コード")
+ +'</div>';}
+document.addEventListener("click",async e=>{
+ const b=e.target.closest("[data-copy-code]");if(!b)return;
+ const code=b.dataset.copyCode,m=document.getElementById("copy-msg-"+code);
+ try{await navigator.clipboard.writeText(code);if(m)m.textContent="コピーしました。";}
+ catch(err){if(m)m.textContent="コピーできませんでした。コードを長押ししてコピーしてください。";}});
+
 function stepsHtml(nowIdx){
  return '<div class="steps">'+KSFD_STAGES.map((s,i)=>{
   const cls=(typeof nowIdx==='number'&&nowIdx>=0)?(i<nowIdx?'done':(i===nowIdx?'now':'')):'';
   return '<div class="step '+cls+'">'+(i+1)+'. '+esc(s)+'</div>';}).join('')+'</div>';}
 function renderKsfd(code,nowIdx,note){
  $('trackResult').innerHTML='<div class="card inner"><span class="typebadge">KSFD ・ 快速发货</span>'
-  +'<div class="code">'+esc(code)+'</div>'
-  +'<p class="status-now">'+(nowIdx===null?'配送業者「快速发货」の追跡コードです':(nowIdx<0?'まだ快速发货への引渡し前です':'いま：'+KSFD_STAGES[nowIdx]))+'</p>'
+  +latestBoxHtml(code,'delivery','快速发货',nowIdx===null?'配達業者に引き渡されました':nowIdx<0?'配達業者へ引き渡し中です':nowIdx===0?'配達業者が集荷しました':nowIdx===1?'配達中です':'配達が完了しました',esc(note)+' 快速发货は追跡のみで、発送はできません。')
   +stepsHtml(nowIdx)
   +'<div class="timeline">'+KSFD_STAGES.map((s,i)=>{
      const cls=(typeof nowIdx==='number'&&nowIdx>=0)?(i<nowIdx?'done':(i===nowIdx?'now':'')):'';
      const state=(typeof nowIdx==='number'&&nowIdx>=0)?(i<nowIdx?'完了':(i===nowIdx?'いまここ':'これから')):'';
      return '<div class="event '+cls+'"><div class="dot"></div><div><b>'+(i+1)+'. '+esc(s)+'</b>'+(state?'<div class="small">'+state+'</div>':'')+'</div></div>';}).join('')+'</div>'
-  +'<p class="small">'+esc(note)+' 快速发货は追跡のみで、発送はできません。</p>'
-  +'<button class="primary" style="width:100%;margin-top:10px" onclick="copyText(\''+code+'\',\'trackMsg\')">コードをコピー</button></div>';}
+  +'</div>';}
 async function searchTrack(){
  const code=normalizeCode($('trackCode').value);
  $('trackCode').value=code;
